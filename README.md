@@ -7,6 +7,8 @@
 > 三律：**有籍**（可追溯）· **有证**（有证据）· **有门禁**（有检查）
 ---
 
+> **命名说明（2026-12-04）**：本仓文档里出现的 "SkillGate" 指本项目自研的 `skillgate.py`（PyPI 包名 `lgd-skillgate`），与 Mitiga Labs 于 2026-06-16 发布的商业产品 **Skillgate**（skillgate.mitiga.ai，扫描 skills / hooks / MCP 配置）**无任何关系**——不共享代码、规则、评分口径，也不援引其客户或结果。若名称造成混淆，以 PyPI 包名 `lgd-skillgate` 为准；我们不会以对方的名称、背书或成绩作我方证据。
+
 ## ⚡ 30 秒上手 Quick Start
 
 扫一个技能目录，拿到一个分数：
