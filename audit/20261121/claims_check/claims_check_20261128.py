@@ -2,7 +2,7 @@
 
 设计约束：
 - 纯标准库、离线、不需要本仓任何凭据；从干净克隆即可跑。
-- 只读：不改仓内任何文件；唯一写入是同目录的 claims_receipt_<date>.json（可用 --no-receipt 关掉）。
+- 几乎只读：唯一写回是本目录的 claims_receipt_<date>.json（--no-receipt 可关）；C05/C06 调用的仓内测试脚本会在 audit/20261121/reproduce/ 下重写两份结果 JSON（跑完 git status 可见，属预期）。
 - 每条检查声明「期望值」与「依据文件」，失败时打印期望/实际/来源，便于外人贴进 issue。
 
 用法：
@@ -47,6 +47,18 @@ def scan(dirpath, strict=False):
         return rc, None, (out + err)[:400]
     ids = [f.get("rule_id") for f in d.get("findings", [])]
     return rc, d, ids
+
+
+def blob_sha256(path_rel):
+    """按 git 对象字节算 sha256（跨平台一致）；没有 git 时退回工作树字节，并标明口径。"""
+    try:
+        p = subprocess.run(["git", "-C", str(ROOT), "show", "HEAD:" + path_rel],
+                           capture_output=True)
+        if p.returncode == 0 and p.stdout:
+            return hashlib.sha256(p.stdout).hexdigest(), "git-blob"
+    except Exception:
+        pass
+    return hashlib.sha256((ROOT / path_rel).read_bytes()).hexdigest(), "worktree-bytes"
 
 
 def main():
@@ -119,21 +131,23 @@ def main():
           "present" if "**182**" in doc else "missing", "REPRODUCE_20261121.md §4b",
           "**182**" in doc)
 
-    sg = hashlib.sha256((ROOT / "skillgate.py").read_bytes()).hexdigest()
+    sg, sg_basis = blob_sha256("skillgate.py")
     rc2, out2, _ = run(["git", "rev-parse", "--short", "HEAD"], ROOT)
     commit = out2.strip() or "unknown"
-    check("C09", "skillgate.py 指纹可记录（回执用它锚定被测版本）", "sha256 64 hex",
-          sg[:16] + "…", "skillgate.py", len(sg) == 64, f"commit {commit}")
+    check("C09", "skillgate.py 指纹可记录（按 git 对象字节取，跨平台一致）", "sha256 64 hex",
+          sg[:16] + "…", "skillgate.py", len(sg) == 64,
+          f"commit {commit} basis {sg_basis}")
 
     ok_n = sum(1 for r in RESULTS if r["ok"])
     total = len(RESULTS)
 
     if a.json:
         print(json.dumps({"commit": commit, "skillgate_sha256": sg,
+                          "skillgate_sha256_basis": sg_basis,
                           "passed": ok_n, "total": total, "checks": RESULTS},
                          ensure_ascii=False, indent=2))
     else:
-        print(f"claims_check @ {commit}  ·  {ok_n}/{total} passed  ·  skillgate.py {sg[:12]}…")
+        print(f"claims_check @ {commit}  ·  {ok_n}/{total} passed  ·  skillgate.py {sg[:12]}… ({sg_basis})")
         print("-" * 96)
         for r in RESULTS:
             print(("PASS " if r["ok"] else "FAIL ") + r["id"] + "  " + r["claim"])
@@ -143,13 +157,15 @@ def main():
                 print(f"       basis   : {r['basis']}  {r['detail']}")
         print("-" * 96)
         if ok_n == total:
-            print("全部与文档一致。把这份输出贴到 issue 即可作为一次外部运行的证据（本工具不改仓内任何文件）。")
+            print("全部与文档一致。把这份输出贴到 issue 即可作为一次外部运行的证据（除回执与 C05/C06 的结果 JSON 外，本工具不改其他文件）。")
         else:
             print(f"有 {total - ok_n} 条与文档不一致 —— 视为本仓缺陷，请开 issue 并附本段输出。")
 
     if not a.no_receipt:
         rec = {"as_of": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-               "commit": commit, "skillgate_sha256": sg, "passed": ok_n, "total": total,
+               "commit": commit, "skillgate_sha256": sg,
+               "skillgate_sha256_basis": sg_basis,
+               "passed": ok_n, "total": total,
                "checks": RESULTS}
         out_path = HERE / ("claims_receipt_%s.json" % datetime.date.today().isoformat().replace("-", ""))
         out_path.write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
