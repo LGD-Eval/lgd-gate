@@ -2,6 +2,8 @@
 
 面向 AI Agent Skill 的**离线**静态扫描器：读 `SKILL.md` 与随附脚本，输出 Trust Score、grade、findings（含稳定规则 ID 与 `文件:行号`）。纯标准库、无网络、无遥测。
 
+> **命名说明**：本包名 `lgd-skillgate`，与 Mitiga Labs 于 2026-06-16 发布的商业产品 **Skillgate**（skillgate.mitiga.ai）无关——代码、规则、评分口径均不相通，也不引用其客户或结果。检索这两个名字时会同时出现两方；认准 PyPI 包名 `lgd-skillgate`。
+
 ## 安装
 
 ```bash
