@@ -8,8 +8,9 @@ git clone --depth 1 https://github.com/LGD-Eval/lgd-gate.git && cd lgd-gate
 python audit/20261121/claims_check/claims_check_20261128.py
 ```
 
-纯标准库、离线、不需要任何凭据；不改仓内文件，只在同目录写 `claims_receipt_<date>.json`（`--no-receipt` 可关）。
+纯标准库、离线、不需要任何凭据；写回只有同目录的 `claims_receipt_<date>.json`（`--no-receipt` 可关），外加 C05/C06 调用的仓内测试脚本会重写 `audit/20261121/reproduce/` 下两份结果 JSON（跑完 `git status` 可见，属预期）。
 回执带 `commit` 与 `skillgate.py` 的 sha256，锚定的是「这一份字节」，不是「大约某个版本」。
+指纹按 **git 对象字节**（`git show HEAD:skillgate.py`）计算，因此 Windows（`core.autocrlf=true`，工作树是 CRLF）与 Linux 干净克隆得到同一个值；回执中 `skillgate_sha256_basis` 记录实际口径，无 git 时退回 `worktree-bytes` 并在输出中标明。代价是：**未提交**的本地改动不改变 C09（它锚定的是已提交字节），这类改动由 C01–C08 的运行期断言负责抓（实测把 `rule_version` 改 `v3.2.9` → C03 FAIL, exit 1）。
 
 | ID | 断言 | 依据 |
 |---|---|---|
@@ -21,7 +22,7 @@ python audit/20261121/claims_check/claims_check_20261128.py
 | C06 | 产品 12/12、参考 12/12、差分 0 | REPRODUCE §4 |
 | C07 | 文档无过期口径（174 旧算法 / 持平 4 / 让读者 clone 不存在的分支） | REPRODUCE |
 | C08 | 文档声明的现行条数 182 仍在文中 | REPRODUCE §4b |
-| C09 | 代码指纹可锚定 | skillgate.py |
+| C09 | 代码指纹可锚定（按 git 对象字节取，跨平台一致） | skillgate.py |
 
 ## 已验证能判红（不是橡皮章）
 
