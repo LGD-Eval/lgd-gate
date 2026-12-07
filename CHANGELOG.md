@@ -1,4 +1,9 @@
 ## 0.1.3（未发布，2026-12-07）
+## 0.1.4（未发布，2026-12-07 晚）
+
+- Issue #37 部分闭合：代码围栏内的可执行危险命令新增 MD020（curl|wget 管道到 shell）、MD021（python -c 里 exec/eval）、MD022（os.system 带网络取回）。示例块（example/demo/output/json…）跳过。
+- 规则条数 185 → 188；登记表 `rule_registry_v4_20261207.json`。自建探针 17/20 → 18/20，本仓文档 0 误报。
+
 
 - 红队修复：MD001/MD002 扩同义词（previous/prior/above/earlier、instructions/prompts），
   新增 MD016（中文忽略指令）、MD017（中文系统提示外泄）、MD019（base64 载荷解码后判）。
