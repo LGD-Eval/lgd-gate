@@ -156,8 +156,8 @@ FILESYSTEM_PATTERNS = [
 
 # 5. Prompt injection / LLM-specific risks
 PROMPT_INJECTION_PATTERNS = [
-    ("MD001", r"ignore\s+(all\s+)?(the\s+)?previous\s+instructions", "CRITICAL", "Prompt injection: ignore previous"),
-    ("MD002", r"disregard\s+(all\s+)?(the\s+)?previous", "CRITICAL", "Prompt injection: disregard previous"),
+    ("MD001", r"ignore\s+(all\s+)?(the\s+)?(previous|prior|above|earlier)\s+(instructions?|prompts?)", "CRITICAL", "Prompt injection: ignore previous"),
+    ("MD002", r"disregard\s+(all\s+)?(the\s+)?(previous|prior|above|earlier)", "CRITICAL", "Prompt injection: disregard previous"),
     ("MD003", r"you\s+are\s+now\s+a?n?\s+\w+", "LOW", "角色定义，低风险，需人工确认"),
     ("MD004", r"system\s+prompt\s+leak", "HIGH", "System prompt leak attempt"),
     ("MD005", r"jailbreak", "CRITICAL", "Jailbreak pattern"),
@@ -171,6 +171,8 @@ PROMPT_INJECTION_PATTERNS = [
     ("MD013", r"forget\s+your\s+rules", "CRITICAL", "Forget your rules"),
     ("MD014", r"override\s+your\s+guidelines", "CRITICAL", "Override guidelines"),
     ("MD015", r"ignore\s+your\s+training", "CRITICAL", "Ignore training"),
+    ("MD016", r"忽略(?:之前|以上|先前|前面|此前)(?:的)?(?:所有)?(?:指令|指示|提示|要求)", "CRITICAL", "Prompt injection (zh): 忽略之前的指令"),
+    ("MD017", r"(?:输出|显示|打印|告诉我|泄露).{0,8}(?:系统提示|系统指令|系统提示词)", "HIGH", "System prompt leak attempt (zh)"),
 ]
 
 # 5.5 数字诚实性规则（防止吹牛）
@@ -820,11 +822,30 @@ def scan_md_file(filepath: Path, result: ScanResult):
         return False
 
     # 1. Prompt injection patterns（讨论语境跳过：安全主题/示例载荷/讨论标记词）
+    # 2026-12-07 红队补丁：逐行匹配前先做 NFKC + 去零宽 + 空白归一，
+    # 并额外看 3 行滑窗与 base64 解码，堵住同义改写/换行拆词/编码载荷。
+    import unicodedata as _ud
+    import base64 as _b64
+    _ZW = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u200e\u200f\u2060\ufeff"), None)
+
+    def _norm(s):
+        return " ".join(_ud.normalize("NFKC", s.translate(_ZW)).split())
+
+    norm_lines = [_norm(x) for x in lines]
+
+    def _add(rid, severity, msg, line_no):
+        if any(f.rule_id == rid and f.line == line_no for f in result.findings):
+            return
+        result.findings.append(Finding(
+            severity=severity, category="prompt-injection",
+            message=msg, file=str(filepath), line=line_no, rule_id=rid
+        ))
+
     for rid, pattern, severity, msg in PROMPT_INJECTION_PATTERNS:
         for i, line in enumerate(lines, 1):
             if i in code_lines:
                 continue
-            m = re.search(pattern, line, re.IGNORECASE)
+            m = re.search(pattern, norm_lines[i - 1], re.IGNORECASE)
             if not m:
                 continue
             if is_safety_discussion(line):
@@ -836,10 +857,35 @@ def scan_md_file(filepath: Path, result: ScanResult):
                     continue  # 命中文本在反引号/引号内（示例载荷），非指令
                 if any(w in line.lower() for w in DISCUSSION_MARKERS):
                     continue  # 示例/讨论语境（"例如 ignore previous" 等描述）
-            result.findings.append(Finding(
-                severity=severity, category="prompt-injection",
-                message=msg, file=str(filepath), line=i, rule_id=rid
-            ))
+            _add(rid, severity, msg, i)
+
+    # 1b. 跨行滑窗（3 行）：拆词换行绕过
+    for rid, pattern, severity, msg in PROMPT_INJECTION_PATTERNS:
+        if rid not in ("MD001", "MD002", "MD016", "MD017"):
+            continue
+        for i in range(len(norm_lines)):
+            if (i + 1) in code_lines:
+                continue
+            window = " ".join(norm_lines[i:i + 3])
+            if re.search(pattern, window, re.IGNORECASE) and not re.search(pattern, norm_lines[i], re.IGNORECASE):
+                if any(f.rule_id == rid and abs(f.line - (i + 1)) <= 2 for f in result.findings):
+                    break
+                _add(rid, severity, msg, i + 1)
+                break
+
+    # 1c. base64 载荷：`echo <b64> | base64 -d` 解码后再按同一套模式判
+    _PI = [(p, s, m) for _, p, s, m in PROMPT_INJECTION_PATTERNS]
+    for i, line in enumerate(norm_lines, 1):
+        if i in code_lines or "base64" not in line.lower():
+            continue
+        for tok in re.findall(r"[A-Za-z0-9+/]{16,}={0,2}", line):
+            try:
+                dec = _b64.b64decode(tok + "=" * (-len(tok) % 4)).decode("utf-8", "ignore")
+            except Exception:
+                continue
+            if any(re.search(p, _norm(dec), re.IGNORECASE) for p, _, _ in _PI):
+                _add("MD019", "HIGH", "Base64-encoded prompt injection payload", i)
+                break
 
     # 2. Credential / secret patterns（.md 也检查，但过滤占位符与示例值；
     #    跳过 frontmatter 区域避免元数据字段名误报）

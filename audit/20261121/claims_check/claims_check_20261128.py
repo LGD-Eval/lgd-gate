@@ -127,9 +127,21 @@ def main():
           "无过期串", "clean" if not stale else "发现:" + ",".join(stale),
           "REPRODUCE_20261121.md", not stale)
 
-    check("C08", "文档声明的现行规则条数 182 仍在文中（与 PR #30 一致）", "含 **182**",
-          "present" if "**182**" in doc else "missing", "REPRODUCE_20261121.md §4b",
-          "**182**" in doc)
+    # C08（2026-12-07 改）：条数不再写死 182。文档里“现行口径”那个数必须等于登记表里的数，
+    # 否则登记表加了规则、文档还挂旧数字，就又是“文档当证据”。
+    reg_p = REPRO / "rule_registry_v3_20261207.json"
+    try:
+        reg_n = json.loads(reg_p.read_text(encoding="utf-8")).get("count")
+    except Exception:
+        reg_n = None
+    # §4b 里每换一次口径就多一条“**N** = YYYY-MM-DD 现行口径”，旧口径作为历史保留。
+    # 所以取日期最新的那条，而不是第一条（第一条永远是历史上的 182）。
+    _c08 = re.findall(r"\*\*(\d{3})\*\*\s*=\s*(\d{4}-\d{2}-\d{2})[^\n]*?现行口径", doc)
+    doc_n = int(max(_c08, key=lambda t: t[1])[0]) if _c08 else None
+    check("C08", "文档“现行口径”条数与 rule_registry_v3 的 count 一致", "doc == registry.count",
+          "doc=%s registry=%s" % (doc_n, reg_n),
+          "REPRODUCE_20261121.md §4b + rule_registry_v3_20261207.json",
+          doc_n is not None and isinstance(reg_n, int) and doc_n == reg_n)
 
     sg, sg_basis = blob_sha256("skillgate.py")
     rc2, out2, _ = run(["git", "rev-parse", "--short", "HEAD"], ROOT)
