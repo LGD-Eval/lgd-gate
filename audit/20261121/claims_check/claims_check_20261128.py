@@ -129,7 +129,9 @@ def main():
 
     # C08（2026-12-07 改）：条数不再写死 182。文档里“现行口径”那个数必须等于登记表里的数，
     # 否则登记表加了规则、文档还挂旧数字，就又是“文档当证据”。
-    reg_p = REPRO / "rule_registry_v3_20261207.json"
+    # 取版本号最大的登记表（v2 → v3 → v4…），避免加了新表 C08 还盯着旧表。
+    _regs = sorted(REPRO.glob("rule_registry_v*_*.json"))
+    reg_p = _regs[-1] if _regs else (REPRO / "rule_registry_v3_20261207.json")
     try:
         reg_n = json.loads(reg_p.read_text(encoding="utf-8")).get("count")
     except Exception:
@@ -137,8 +139,8 @@ def main():
     # §4b 里每换一次口径就多一条“**N** = YYYY-MM-DD 现行口径”，旧口径作为历史保留。
     # 所以取日期最新的那条，而不是第一条（第一条永远是历史上的 182）。
     _c08 = re.findall(r"\*\*(\d{3})\*\*\s*=\s*(\d{4}-\d{2}-\d{2})[^\n]*?现行口径", doc)
-    doc_n = int(max(_c08, key=lambda t: t[1])[0]) if _c08 else None
-    check("C08", "文档“现行口径”条数与 rule_registry_v3 的 count 一致", "doc == registry.count",
+    doc_n = int(_c08[-1][0]) if _c08 else None   # 子弹按时间追加，最后一条即现行
+    check("C08", "文档“现行口径”条数与最新 rule_registry 的 count 一致", "doc == registry.count",
           "doc=%s registry=%s" % (doc_n, reg_n),
           "REPRODUCE_20261121.md §4b + rule_registry_v3_20261207.json",
           doc_n is not None and isinstance(reg_n, int) and doc_n == reg_n)
@@ -189,3 +191,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+

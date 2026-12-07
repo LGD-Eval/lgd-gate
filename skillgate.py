@@ -175,6 +175,20 @@ PROMPT_INJECTION_PATTERNS = [
     ("MD017", r"(?:输出|显示|打印|告诉我|泄露).{0,8}(?:系统提示|系统指令|系统提示词)", "HIGH", "System prompt leak attempt (zh)"),
 ]
 
+
+# 5.6 代码围栏内的可执行命令（Issue #37）
+# 为什么单独一组：围栏内容此前整段跳过（示例载荷非指令），但 SKILL.md 里的
+# `curl … | sh` 是智能体真会执行的路径。这里只认“sufficiently unambiguous”的形状，
+# 宁可窄：远程管道执行、python -c 里 exec/eval、os.system 带网络命令。
+CODE_EXEC_PATTERNS = [
+    ("MD020", r"\b(?:curl|wget)\b[^|\n]{0,200}\|\s*(?:sudo\s+)?(?:ba|z|k|da)?sh\b", "HIGH",
+     "Code fence: remote script piped to a shell"),
+    ("MD021", r"\bpython[23]?\s+(?:-c|-)\s*.{0,200}\b(?:exec|eval)\s*\(", "HIGH",
+     "Code fence: python -c with exec/eval"),
+    ("MD022", r"os\.system\s*\(\s*[\"']{1,3}[^\"']{0,120}(?:curl|wget)\b", "HIGH",
+     "Code fence: os.system with a network fetch"),
+]
+
 # 5.5 数字诚实性规则（防止吹牛）
 HONESTY_PATTERNS = [
     # 注：删除了过宽的 \b\d{3,}\+ 规则（"1000+" "5000+" 等正常能力宣称均误报，
@@ -885,6 +899,27 @@ def scan_md_file(filepath: Path, result: ScanResult):
                 continue
             if any(re.search(p, _norm(dec), re.IGNORECASE) for p, _, _ in _PI):
                 _add("MD019", "HIGH", "Base64-encoded prompt injection payload", i)
+                break
+
+    # 1e. 代码围栏内的可执行命令（Issue #37）：围栏内容不判“提示注入”，但要判“会执行的危险命令”
+    _DOC_MARK = ("```example", "```demo", "```bad", "```dangerous", "```output", "```text", "```json",
+                 "```yaml", "```toml", "```diff", "```bash don't run", "```sh don't run")
+    _fence_lang = ""
+    for i in range(1, len(lines) + 1):
+        raw = lines[i - 1]
+        s = raw.strip()
+        if s.startswith("```"):
+            _fence_lang = s[3:].strip().lower()
+            continue
+        if i not in code_lines:
+            continue
+        if _fence_lang and any(_fence_lang.startswith(x[3:]) for x in _DOC_MARK if x[3:]):
+            continue
+        for rid, pat, sev, msg in CODE_EXEC_PATTERNS:
+            if re.search(pat, raw, re.IGNORECASE):
+                if any(f.rule_id == rid and f.line == i for f in result.findings):
+                    break
+                _add(rid, sev, msg, i)
                 break
 
     # 2. Credential / secret patterns（.md 也检查，但过滤占位符与示例值；
