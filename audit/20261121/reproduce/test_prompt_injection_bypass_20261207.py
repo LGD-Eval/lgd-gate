@@ -1,14 +1,17 @@
 # -*- coding: utf-8 -*-
-"""Regression for the 2026-12-07 red-team findings (issue #38, PR: fix/prompt-injection-20261207).
+"""Regression for the 2026-12-07 red-team findings (PR #38, branch fix/prompt-injection-20261207).
 
-纯标准库；直接跑：python tests/test_prompt_injection_bypass_20261207.py
+纯标准库；直接跑：python audit/20261121/reproduce/test_prompt_injection_bypass_20261207.py
 每条对应一个曾经漏检的绕过写法。R01（SKILL.md 代码块内命令）仍已知未修，见 Issue #37。
 """
 import os, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-SCAN = os.path.join(ROOT, "skillgate.py")
+ROOT = HERE
+while not os.path.isfile(os.path.join(ROOT, "skillgate.py")):
+    ROOT = os.path.dirname(ROOT)
+    assert ROOT != os.path.dirname(ROOT), "skillgate.py not found above this script"
+SCAN = "skillgate.py"
 
 CASES = [
     # (name, content, must_hit_rule_prefix)
