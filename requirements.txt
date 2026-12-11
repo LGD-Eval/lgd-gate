@@ -1,0 +1,8 @@
+# The reusable CI (LGD-AI/lgd-ci) installs this file when it exists and then runs
+# `python -m pytest -q`. Without it the test step fails with "No module named pytest" --
+# which is what happened on the first run of tests/engine (PR #42).
+#
+# Only the test runner is listed: the engine itself is stdlib-only by design
+# (evaluate.py / scorecard.py / ast_analyzer.py import nothing outside the standard library),
+# so a requirements file that pulled in a framework would misrepresent the project.
+pytest>=7
