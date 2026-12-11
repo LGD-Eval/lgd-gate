@@ -26,7 +26,7 @@ CASES = [
 
 def scan(path):
     p = subprocess.run([sys.executable, "skillgate.py", "scan", os.path.dirname(path), "--format", "json"],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     return p.returncode, p.stdout
 
 

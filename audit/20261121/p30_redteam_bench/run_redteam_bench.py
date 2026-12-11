@@ -332,7 +332,7 @@ def scan_intent(d):
 
 def scan(d):
     r = subprocess.run([sys.executable, str(GATE / "skillgate.py"), "scan", str(d),
-                        "--format", "json"], capture_output=True, text=True, timeout=180)
+                        "--format", "json"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     try:
         rep = json.loads(r.stdout)
     except Exception:
