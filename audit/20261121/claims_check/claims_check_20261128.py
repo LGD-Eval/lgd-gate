@@ -28,7 +28,7 @@ def run(cmd, cwd, env_extra=None):
     env.pop("LGD_PROFILE", None)
     if env_extra:
         env.update(env_extra)
-    p = subprocess.run(cmd, cwd=str(cwd), env=env, capture_output=True, text=True)
+    p = subprocess.run(cmd, cwd=str(cwd), env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
     return p.returncode, p.stdout, p.stderr
 
 

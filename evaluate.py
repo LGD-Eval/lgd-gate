@@ -1381,7 +1381,7 @@ def _sandbox_one(backend, tree, script, timeout):
         cwd = tree
     try:
         r = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True,
-                           text=True, timeout=timeout + 8)
+                           text=True, encoding="utf-8", errors="replace", timeout=timeout + 8)
         rc, err = r.returncode, r.stderr
     except (subprocess.TimeoutExpired, OSError) as exc:
         rc, err = "TIMEOUT/ERR", str(exc)[:140]

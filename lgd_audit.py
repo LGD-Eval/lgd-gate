@@ -147,7 +147,7 @@ class ComprehensiveReview:
             ['python', str(self.skillgate_script), 'scan', str(good_skill_dir), '--lenient'],
             cwd=self.project_dir,
             capture_output=True,
-            text=True
+            text=True, encoding="utf-8", errors="replace"
         )
         
         if '100/100' in result.stdout:
