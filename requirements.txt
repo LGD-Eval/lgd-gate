@@ -5,4 +5,4 @@
 # Only the test runner is listed: the engine itself is stdlib-only by design
 # (evaluate.py / scorecard.py / ast_analyzer.py import nothing outside the standard library),
 # so a requirements file that pulled in a framework would misrepresent the project.
-pytest>=7
+pytest>=9.2.0
