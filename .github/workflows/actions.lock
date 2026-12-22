@@ -6,7 +6,6 @@ workflows:
     '.github/workflows/auto-eval.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
-        - 'github/codeql-action@v3'
         - 'lgd-eval/lgd-gate@main'
     '.github/workflows/ci.yml':
         - 'actions/checkout@v7.0.1'
@@ -56,6 +55,8 @@ dependencies:
         commit: 'sha1-79b2eaad0143b03a12bdfeae09fa455b677fcf6d'
         owner_id: 342496394
         repo_id: 1436123021
+        uses:
+            - 'github/codeql-action@v3'
     'sigstore/cosign-installer@v4.1.4':
         ref: 'v4.1.4'
         commit: 'sha1-881c63bd87e38389154debd8331404ce7ca8a3ab'
